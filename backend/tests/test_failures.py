@@ -70,3 +70,11 @@ def test_canceled_job_whose_worker_died_becomes_canceled(monkeypatch):
                           project_id="p", error=None, finished_at=None, stage="Canceling…")
     J.mark_stale(FakeDB(), [job])
     assert job.status == "canceled"
+
+
+def test_upload_token_is_not_a_session_token():
+    from app.security import create_session_token, create_upload_token, decode_session_token, decode_upload_token
+    up, sess = create_upload_token("u1"), create_session_token("u1")
+    assert decode_upload_token(up) == "u1" and decode_session_token(up) is None, "upload token must not log you in"
+    assert decode_session_token(sess) == "u1" and decode_upload_token(sess) is None
+    assert decode_upload_token(up + "x") is None

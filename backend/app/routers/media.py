@@ -8,10 +8,11 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import get_db
-from ..deps import get_current_user
+from ..deps import get_current_user, get_upload_user
 from ..engine.ff import FFmpegError, probe
 from ..models import BrandStyle, MediaAsset, Project, User
 from ..ratelimit import rate_limit
+from ..security import UPLOAD_TOKEN_MINUTES, create_upload_token
 from ..serializers import asset_out
 from ..storage import copy_stream_limited, get_storage
 
@@ -36,8 +37,16 @@ def _limit_bytes(kind: str, suffix: str) -> int:
     return s.max_image_mb * 1024 * 1024
 
 
+@router.post("/upload-token")
+def upload_token(user: User = Depends(get_current_user)):
+    """Where and how the browser should send an upload. When PUBLIC_API_BASE is set (frontend on another host,
+    e.g. Vercel), files go straight to the API with an upload-only token instead of through the frontend proxy."""
+    base = get_settings().public_api_base.rstrip("/")
+    return {"upload_url": f"{base}/api/media/upload", "token": create_upload_token(user.id), "expires_in": UPLOAD_TOKEN_MINUTES * 60}
+
+
 @router.post("/upload")
-def upload(request: Request, file: UploadFile = File(...), kind: str = Form("video"), user: User = Depends(get_current_user),
+def upload(request: Request, file: UploadFile = File(...), kind: str = Form("video"), user: User = Depends(get_upload_user),
            db: Session = Depends(get_db)):
     rate_limit("upload", user.id, 60, 3600)
     if kind not in ALLOWED:

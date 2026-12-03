@@ -30,14 +30,33 @@ def create_session_token(user_id: str) -> str:
     return jwt.encode(payload, s.secret_key, algorithm=ALGO)
 
 
-def decode_session_token(token: str) -> str | None:
+UPLOAD_TOKEN_MINUTES = 30
+
+
+def create_upload_token(user_id: str) -> str:
+    """Short-lived token that can ONLY upload media. Lets the browser send large files straight to the API
+    host (bypassing a frontend proxy such as Vercel's, which caps request bodies) without exposing the session."""
+    now = datetime.now(timezone.utc)
+    payload = {"sub": user_id, "iat": now, "exp": now + timedelta(minutes=UPLOAD_TOKEN_MINUTES), "typ": "upload"}
+    return jwt.encode(payload, get_settings().secret_key, algorithm=ALGO)
+
+
+def _decode(token: str, typ: str) -> str | None:
     try:
         payload = jwt.decode(token, get_settings().secret_key, algorithms=[ALGO])
     except jwt.PyJWTError:
         return None
-    if payload.get("typ") != "session":
+    if payload.get("typ") != typ:
         return None
     return payload.get("sub")
+
+
+def decode_session_token(token: str) -> str | None:
+    return _decode(token, "session")
+
+
+def decode_upload_token(token: str) -> str | None:
+    return _decode(token, "upload")
 
 
 def _file_sig(asset_id: str, exp: int, disposition: str) -> str:

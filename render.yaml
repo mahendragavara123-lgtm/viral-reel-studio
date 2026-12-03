@@ -1,6 +1,7 @@
-# Render.com Blueprint (New → Blueprint → pick this repo).
-# API and worker run on separate machines, so media MUST live in S3-compatible storage (AWS S3 / Cloudflare R2).
-# After the first deploy, fill the `sync: false` values in the Render dashboard.
+# Render.com Blueprint (New → Blueprint → pick this repo): API + render worker + Postgres + Redis.
+# The website (frontend/) is deployed separately on Vercel — see README → "Deploy: Vercel + Render".
+# API and worker run on separate machines, so media MUST live in S3-compatible storage (Cloudflare R2 / AWS S3).
+# Fill the `sync: false` values when Render asks. PUBLIC_API_BASE defaults to the API's own Render URL.
 services:
   - type: web
     name: vrs-api
@@ -14,6 +15,7 @@ services:
       - { key: DATABASE_URL, fromDatabase: { name: vrs-db, property: connectionString } }
       - { key: REDIS_URL, fromService: { type: keyvalue, name: vrs-redis, property: connectionString } }
       - { key: COOKIE_SECURE, value: "true" }
+      - { key: CORS_ORIGINS, sync: false }   # your Vercel URL, e.g. https://viral-reel-studio.vercel.app
       - { key: STORAGE_BACKEND, value: s3 }
       - { key: S3_BUCKET, sync: false }
       - { key: S3_ENDPOINT_URL, sync: false }
@@ -24,7 +26,7 @@ services:
     name: vrs-worker
     runtime: docker
     rootDir: backend
-    plan: pro            # Whisper + FFmpeg need ≥4 GB RAM / 2+ CPUs
+    plan: standard       # 2 GB RAM; upgrade to pro (4 GB) for faster renders / long videos
     dockerCommand: python -m app.worker
     envVars:
       - { key: ENV, value: production }
@@ -37,13 +39,6 @@ services:
       - { key: S3_ACCESS_KEY_ID, sync: false }
       - { key: S3_SECRET_ACCESS_KEY, sync: false }
       - { key: ANTHROPIC_API_KEY, sync: false }
-  - type: web
-    name: vrs-web
-    runtime: docker
-    rootDir: frontend
-    plan: starter
-    envVars:
-      - { key: BACKEND_URL, sync: false }   # https://vrs-api.onrender.com — also set as a Docker build arg
   - type: keyvalue
     name: vrs-redis
     plan: starter

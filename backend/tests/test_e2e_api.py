@@ -149,6 +149,24 @@ def test_11_persistence_after_reload():
     assert p["renders"] >= 2
 
 
+def test_direct_upload_with_upload_token():
+    """Frontend-on-another-host path (e.g. Vercel): browser gets an upload-only token, then posts the file
+    straight to the API with no cookies. The token must not work for anything else."""
+    c = client()
+    t = c.post("/api/media/upload-token").json()
+    url = t["upload_url"] if t["upload_url"].startswith("http") else API + t["upload_url"]
+    bare = httpx.Client(timeout=120)  # no cookies, no client header
+    with open(VIDEO, "rb") as f:
+        r = bare.post(url, files={"file": ("direct.mp4", f, "video/mp4")}, data={"kind": "video"}, headers={"Authorization": f"Bearer {t['token']}"})
+    assert r.status_code == 200, r.text
+    assert r.json()["duration"] > 1
+    auth = {"Authorization": f"Bearer {t['token']}"}
+    assert bare.get(API + "/api/projects", headers=auth).status_code == 401
+    assert bare.post(API + "/api/media/upload-token", headers=auth).status_code == 401
+    r = bare.post(url, files={"file": ("x.mp4", b"0", "video/mp4")}, data={"kind": "video"}, headers={"Authorization": "Bearer nope"})
+    assert r.status_code in (401, 403)
+
+
 def test_invalid_files_rejected():
     c = client()
     r = c.post("/api/media/upload", files={"file": ("x.exe", b"MZ....", "application/octet-stream")}, data={"kind": "video"})

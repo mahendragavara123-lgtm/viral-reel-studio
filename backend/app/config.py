@@ -1,4 +1,5 @@
 """Application configuration loaded from environment variables (.env supported)."""
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -22,7 +23,7 @@ class Settings(BaseSettings):
     cookie_secure: bool = False
     cookie_samesite: Literal["lax", "strict", "none"] = "lax"
     session_hours: int = 24 * 7
-    public_api_base: str = ""  # e.g. https://api.example.com ; empty = relative URLs (/api/...)
+    public_api_base: str = Field("", validate_default=True)  # e.g. https://api.example.com ; empty = relative URLs (/api/...)
 
     # Storage
     storage_backend: Literal["local", "s3"] = "local"
@@ -71,6 +72,12 @@ class Settings(BaseSettings):
             if v.startswith(prefix):
                 return "postgresql+psycopg://" + v[len(prefix):]
         return v
+
+    @field_validator("public_api_base")
+    @classmethod
+    def _default_public_base(cls, v: str) -> str:
+        # On Render, a web service knows its own public URL; use it unless set explicitly.
+        return v or os.environ.get("RENDER_EXTERNAL_URL", "")
 
     @property
     def cors_origin_list(self) -> list[str]:

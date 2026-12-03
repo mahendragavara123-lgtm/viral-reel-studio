@@ -85,3 +85,13 @@ Bugs found and fixed by these runs: cancel left jobs stuck in `running` (RQ kill
 - **Live LLM calls** — no API key available; the rule parser was used for e2e, and the Anthropic path was verified against a stand-in.
 - **S3/R2 storage** — code path present; tested with local storage only (no bucket credentials).
 - **A public deployment** — no hosting account access (see README → Deploying).
+
+## 5. Vercel-style split deployment (added later)
+
+Website and API on different origins, as on Vercel + Render: website `http://localhost:3000` (production Next.js build, `/api` rewrite), API `http://localhost:8000` with `PUBLIC_API_BASE=http://localhost:8000` and `CORS_ORIGINS=http://localhost:3000`.
+
+- `pytest tests/test_e2e_api.py` through the website → **12 passed** (the 11 above + `test_direct_upload_with_upload_token`: an upload-only token, no cookies → 200; the same token → 401 on `/api/projects` and on `/api/media/upload-token`; a bad token → rejected).
+- `pytest tests/test_unit_planner.py tests/test_failures.py` → **22 passed** (adds: an upload token is not accepted as a session, and vice versa).
+- CORS preflight: allowed origin → 200, unknown origin → 400.
+- Browser (Playwright): full flow, 0 console errors. Network log: `POST :3000/api/media/upload-token` → **`POST :8000/api/media/upload`** (the file went directly to the API) → video playback `GET :8000/api/files/…`.
+- Worker memory, measured: the largest process peaked at about **1.3 GB** during analysis + a 1080p render with HyperFrames cards → Render `standard` (2 GB) is sufficient.

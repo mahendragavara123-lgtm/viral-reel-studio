@@ -108,16 +108,36 @@ API keys are read only by the backend. The browser never receives them. `.env` f
 
 ## Deploying
 
-The repo ships a **Render Blueprint** ([`render.yaml`](render.yaml)) that defines the API, the worker, the web app, Postgres and Redis. Steps:
+### Recommended: Vercel (website) + Render (API, worker, Postgres, Redis) + Cloudflare R2 (media)
 
-1. Push this repo to GitHub.
-2. In Render, choose New → Blueprint and pick the repo.
-3. Create an S3 or R2 bucket and fill in the `S3_*` variables.
-4. Optionally set `ANTHROPIC_API_KEY`.
-5. Set `BACKEND_URL` on `vrs-web` to the API's public URL.
-6. Deploy, then open the web URL and run one full upload → render to confirm it works.
+Vercel only runs short serverless functions, so it hosts the **website**. The video engine (long FFmpeg/Whisper jobs, an always-on queue worker) runs on Render.
 
-Any Docker host works too, e.g. a single VM with `docker compose up -d` behind Caddy/Nginx for HTTPS. The worker needs roughly **2+ vCPU and 4 GB RAM**: Whisper `small` plus FFmpeg at 1080p.
+```
+Browser ── pages, /api/* (small JSON) ──► Vercel (Next.js) ──rewrite──► Render: vrs-api ──► Postgres, Redis
+   └──── video uploads & playback go DIRECT to vrs-api (upload-only token, signed URLs) ───┘      │
+                                                                       Render: vrs-worker ◄── RQ jobs
+                                                                       Cloudflare R2 ◄── all media files
+```
+
+Large files never pass through Vercel. The website asks the API for a 30-minute **upload-only token** (`POST /api/media/upload-token`), and the browser posts the file straight to the API host. That token can't be used for anything else. Playback and downloads use signed URLs on the API host.
+
+1. **Cloudflare R2:** create a bucket and an R2 API token with Object Read & Write access. Note the bucket name, the S3 endpoint, the Access Key ID and the Secret Access Key.
+2. **Render:** choose New → Blueprint and pick this repo. [`render.yaml`](render.yaml) creates `vrs-api`, `vrs-worker`, `vrs-db` and `vrs-redis`. Fill in:
+   - the four `S3_*` values on both `vrs-api` and `vrs-worker`
+   - optionally `ANTHROPIC_API_KEY` on both
+   - `CORS_ORIGINS` on `vrs-api` (your Vercel URL; you can set it after step 3)
+3. **Vercel:** choose Add New → Project and import this repo. Then:
+   - set **Root Directory** to `frontend`
+   - add the environment variable `BACKEND_URL` = the `vrs-api` URL (e.g. `https://vrs-api.onrender.com`)
+   - click Deploy
+4. Set `CORS_ORIGINS` on `vrs-api` to the exact Vercel URL (e.g. `https://viral-reel-studio.vercel.app`) and redeploy `vrs-api`.
+5. Open the Vercel URL and run one full upload → render to confirm it works.
+
+`PUBLIC_API_BASE` (the API's public URL, used for direct uploads and media links) defaults to Render's `RENDER_EXTERNAL_URL`. Set it yourself on other hosts. `BACKEND_URL` is read when Vercel **builds**, so redeploy the website after changing it.
+
+### Alternative: one Docker host
+
+`docker compose up -d` on a single VM behind Caddy/Nginx for HTTPS runs everything, including the website. The worker needs at least **2 vCPU and 2 GB RAM**: the measured peak was about 1.3 GB, for Whisper `small` plus a 1080p render with HyperFrames cards. More CPU means faster renders.
 
 ## API
 
@@ -128,7 +148,8 @@ OpenAPI docs are served at `/api/docs` (Swagger) and `/api/openapi.json`. Cookie
 | POST | `/api/auth/signup` · `/login` · `/logout` | Session cookie auth |
 | GET/PATCH/DELETE | `/api/auth/me` | Profile, defaults (preset, auto-render), delete account + all data |
 | POST | `/api/auth/password` | Change password |
-| POST | `/api/media/upload` | multipart `file` + `kind` (video, logo, music, style_ref, image) |
+| POST | `/api/media/upload-token` | Where to send an upload + a 30-min upload-only token (for direct-to-API uploads) |
+| POST | `/api/media/upload` | multipart `file` + `kind` (video, logo, music, style_ref, image); session or upload token |
 | GET/DELETE | `/api/media`, `/api/media/{id}` | Library (filter `?kind=`) |
 | GET/POST | `/api/projects` | List / create (`source_asset_id`, `instruction`, `output_preset`, `brand_style_id`, `template_id`) → enqueues analysis |
 | GET/PATCH/DELETE | `/api/projects/{id}` | Full project (analysis, plan, timeline, chat, jobs) / rename / delete |
@@ -154,13 +175,13 @@ OpenAPI docs are served at `/api/docs` (Swagger) and `/api/openapi.json`. Cookie
 cd backend && pytest tests/test_unit_planner.py tests/test_failures.py -q
 ```
 
-That's 21 offline tests: operation schema, rule parser, LLM fallback, missing key, timeline maths, corrupt media, render errors, FFmpeg cancel, interrupted jobs.
+That's 22 offline tests: operation schema, rule parser, LLM fallback, missing key, timeline maths, corrupt media, render errors, FFmpeg cancel, interrupted jobs.
 
 ```bash
 cd backend && API_URL=http://localhost:3000 E2E_VIDEO=/path/to/speech.mp4 pytest tests/test_e2e_api.py -v
 ```
 
-That's 11 end-to-end tests against a running stack: upload → instruction → plan → transcription → render → Range preview → download → follow-up version → persistence, plus invalid files, auth/CSRF/isolation, and cancel → retry.
+That's 12 end-to-end tests against a running stack: upload → instruction → plan → transcription → render → Range preview → download → follow-up version → persistence, plus direct upload with an upload-only token, invalid files, auth/CSRF/isolation, and cancel → retry.
 
 See [TEST_RESULTS.md](TEST_RESULTS.md) for the latest recorded run.
 
@@ -173,7 +194,7 @@ See [TEST_RESULTS.md](TEST_RESULTS.md) for the latest recorded run.
 | Whisper (faster-whisper) | Bundled, runs on the worker CPU | Free; ~0.5–1× realtime on 2 vCPU with `small` |
 | Edge TTS | Optional (voiceover) | Free, unofficial Microsoft endpoint with no SLA. Falls back to espeak-ng (robotic but offline). |
 | HyperFrames + headless Chrome | Bundled | Free; falls back to FFmpeg-drawn cards if unavailable |
-| Postgres / Redis / S3 / hosting | Required in production | Render: ≈ $7 web + $25–85 worker + $7 Postgres + $10 Redis per month; R2 storage ≈ $0.015/GB-month with free egress |
+| Postgres / Redis / S3 / hosting | Required in production | Vercel Hobby (website): free. Render: ≈ $25 API + $25 worker (standard; $85 pro) + $7 Postgres + $10 Redis per month; R2 storage ≈ $0.015/GB-month with free egress |
 
 **Limitations:**
 - Rendering runs on CPU. A 60-second 1080×1920 reel takes roughly 1–3 minutes on 2 vCPU.

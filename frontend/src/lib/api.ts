@@ -38,13 +38,20 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
 
 export const fetcher = (path: string) => api(path);
 
-/** Upload with real progress events (fetch has no upload progress). Streams the File — never loads it into memory. */
-export function uploadFile(file: File, kind: string, onProgress: (p: number) => void, signal?: AbortSignal): Promise<Asset> {
+/** Upload with real progress events (fetch has no upload progress). Streams the File — never loads it into memory.
+ *  The API first says where to send it: same-origin /api (single host) or straight to the API host with a
+ *  short-lived upload-only token (frontend on Vercel, whose proxy can't carry large request bodies). */
+export async function uploadFile(file: File, kind: string, onProgress: (p: number) => void, signal?: AbortSignal): Promise<Asset> {
+  const target = await api<{ upload_url: string; token: string }>("/api/media/upload-token", { method: "POST", signal });
+  const direct = /^https?:\/\//.test(target.upload_url);
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", BASE + "/api/media/upload");
-    xhr.withCredentials = true;
-    xhr.setRequestHeader("X-VRS-Client", "web");
+    xhr.open("POST", direct ? target.upload_url : BASE + target.upload_url);
+    if (direct) xhr.setRequestHeader("Authorization", `Bearer ${target.token}`);
+    else {
+      xhr.withCredentials = true;
+      xhr.setRequestHeader("X-VRS-Client", "web");
+    }
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
     xhr.onload = () => {
       let data: { detail?: string } & Asset;

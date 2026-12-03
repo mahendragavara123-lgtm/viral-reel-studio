@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 
 from .db import get_db
 from .models import User
-from .security import decode_session_token
+from .security import decode_session_token, decode_upload_token
 
 COOKIE = "vrs_session"
 UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
@@ -26,3 +26,16 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     if not user:
         raise HTTPException(status_code=401, detail="Account not found")
     return user
+
+
+def get_upload_user(request: Request, db: Session = Depends(get_db)) -> User:
+    """Upload endpoint auth: a normal session, or a short-lived upload-only bearer token."""
+    auth = request.headers.get("authorization", "")
+    if auth.lower().startswith("bearer "):
+        uid = decode_upload_token(auth[7:])
+        if uid:
+            user = db.get(User, uid)
+            if not user:
+                raise HTTPException(status_code=401, detail="Account not found")
+            return user
+    return get_current_user(request, db)
