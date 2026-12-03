@@ -346,3 +346,29 @@ def recover_interrupted() -> int:
         return sum(1 for j in jobs if j.status == "failed")
     finally:
         db.close()
+
+
+def requeue_orphans() -> int:
+    """Called at worker start: jobs the database still calls 'queued' but whose queue entry is gone
+    (e.g. Redis restarted with the container) are put back on the queue so they are not stuck forever."""
+    from rq.job import Job as RQJob
+    from rq.exceptions import NoSuchJobError
+
+    r = get_redis()
+    db = SessionLocal()
+    n = 0
+    try:
+        for j in db.query(Job).filter(Job.status == "queued").all():
+            alive = False
+            if j.rq_id:
+                try:
+                    alive = RQJob.fetch(j.rq_id, connection=r).get_status() in ("queued", "started", "scheduled", "deferred")
+                except NoSuchJobError:
+                    alive = False
+            if not alive:
+                enqueue(j)
+                n += 1
+        db.commit()
+        return n
+    finally:
+        db.close()

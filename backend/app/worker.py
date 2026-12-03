@@ -5,7 +5,7 @@ import shutil
 from rq import Worker
 
 from .config import get_settings
-from .jobs import QUEUE, recover_interrupted
+from .jobs import QUEUE, recover_interrupted, requeue_orphans
 from .ratelimit import get_redis
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -17,6 +17,9 @@ def main() -> None:
     n = recover_interrupted()
     if n:
         log.warning("marked %d interrupted job(s) as failed (retryable)", n)
+    q = requeue_orphans()
+    if q:
+        log.warning("re-queued %d job(s) whose queue entry was lost", q)
     # remove orphaned work dirs from crashed runs (keep the synth cache)
     for d in s.work_dir.iterdir():
         if d.is_dir() and d.name != "_cache":

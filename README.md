@@ -135,6 +135,28 @@ Large files never pass through Vercel. The website asks the API for a 30-minute 
 
 `PUBLIC_API_BASE` (the API's public URL, used for direct uploads and media links) defaults to Render's `RENDER_EXTERNAL_URL`. Set it yourself on other hosts. `BACKEND_URL` is read when Vercel **builds**, so redeploy the website after changing it.
 
+### Free option: Vercel (website) + Hugging Face Space (engine) + Neon (Postgres) + Cloudflare R2 (media)
+
+The engine (API, render worker and its Redis queue) runs in **one** Docker container on a free Hugging Face Space
+(2 vCPU, 16 GB RAM). Files in `deploy/huggingface/`:
+
+| File | Purpose |
+|---|---|
+| `Dockerfile` | Backend image + `redis-server`, runs as uid 1000 on port 7860, bakes the Whisper model in |
+| `start.sh` | Starts Redis (refuses to run if port 6379 is someone else's), migrates the DB, runs the worker in a restart loop, then the API |
+| `README.md` | Space card (`sdk: docker`, `app_port: 7860`) |
+| `assemble.sh` | Builds the Space repo contents from `backend/` + the files above |
+
+Space **secrets**: `DATABASE_URL` (Neon connection string, `postgresql://…?sslmode=require` is accepted as-is),
+`SECRET_KEY`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, optional `ANTHROPIC_API_KEY`.
+Space **variables**: `S3_BUCKET`, `S3_ENDPOINT_URL` (`https://<account-id>.r2.cloudflarestorage.com`),
+`PUBLIC_API_BASE` (`https://<user>-<space>.hf.space`), `CORS_ORIGINS` (the Vercel URL).
+On Vercel set `BACKEND_URL` to the Space URL and redeploy.
+
+Notes: the Space's disk is temporary — that's fine, all media lives in R2 and all state in Neon. The queue lives in the
+container's Redis; on restart, jobs still marked *queued* are re-queued and jobs that were mid-render are marked
+failed with a Retry button. Free Spaces sleep after 48 h without visits; the first request wakes them (≈1 min).
+
 ### Alternative: one Docker host
 
 `docker compose up -d` on a single VM behind Caddy/Nginx for HTTPS runs everything, including the website. The worker needs at least **2 vCPU and 2 GB RAM**: the measured peak was about 1.3 GB, for Whisper `small` plus a 1080p render with HyperFrames cards. More CPU means faster renders.

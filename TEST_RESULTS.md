@@ -95,3 +95,20 @@ Website and API on different origins, as on Vercel + Render: website `http://loc
 - CORS preflight: allowed origin → 200, unknown origin → 400.
 - Browser (Playwright): full flow, 0 console errors. Network log: `POST :3000/api/media/upload-token` → **`POST :8000/api/media/upload`** (the file went directly to the API) → video playback `GET :8000/api/files/…`.
 - Worker memory, measured: the largest process peaked at about **1.3 GB** during analysis + a 1080p render with HyperFrames cards → Render `standard` (2 GB) is sufficient.
+
+## 6. Hugging Face Space container (free deployment option) — S3 storage
+
+Built `deploy/huggingface/Dockerfile` and ran it like Hugging Face does (uid 1000, port 7860, Redis + worker + API in one
+container) against a fresh empty Postgres database and an S3-compatible server (moto) standing in for Cloudflare R2.
+
+| Check | Result |
+|---|---|
+| Every `S3Storage` method (put, size, exists, Range read → 206, download, presigned URL with filename, delete) | pass |
+| Full e2e suite against the backend in S3 mode (dev processes) | 12/12 pass; 23 objects in S3, 0 files on local disk |
+| Full e2e suite against the Hugging Face container | 12/12 pass, 0 errors in logs |
+| Job queued during a container restart (queue wiped) | re-queued at worker start and succeeded |
+| Port 6379 already taken by another Redis | container refuses to start with a clear FATAL message |
+| Unit + failure tests | 22/22 pass |
+
+Bug found and fixed by this run: the RQ worker forks per job and the child reused the parent's pooled Postgres
+connection (`prepared statement "_pg3_0" already exists`). `app/db.py` now disposes inherited connections after fork.
