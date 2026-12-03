@@ -1,0 +1,53 @@
+# Render.com Blueprint (New → Blueprint → pick this repo).
+# API and worker run on separate machines, so media MUST live in S3-compatible storage (AWS S3 / Cloudflare R2).
+# After the first deploy, fill the `sync: false` values in the Render dashboard.
+services:
+  - type: web
+    name: vrs-api
+    runtime: docker
+    rootDir: backend
+    plan: standard
+    healthCheckPath: /api/health
+    envVars:
+      - { key: ENV, value: production }
+      - { key: SECRET_KEY, generateValue: true }
+      - { key: DATABASE_URL, fromDatabase: { name: vrs-db, property: connectionString } }
+      - { key: REDIS_URL, fromService: { type: keyvalue, name: vrs-redis, property: connectionString } }
+      - { key: COOKIE_SECURE, value: "true" }
+      - { key: STORAGE_BACKEND, value: s3 }
+      - { key: S3_BUCKET, sync: false }
+      - { key: S3_ENDPOINT_URL, sync: false }
+      - { key: S3_ACCESS_KEY_ID, sync: false }
+      - { key: S3_SECRET_ACCESS_KEY, sync: false }
+      - { key: ANTHROPIC_API_KEY, sync: false }
+  - type: worker
+    name: vrs-worker
+    runtime: docker
+    rootDir: backend
+    plan: pro            # Whisper + FFmpeg need ≥4 GB RAM / 2+ CPUs
+    dockerCommand: python -m app.worker
+    envVars:
+      - { key: ENV, value: production }
+      - { key: SECRET_KEY, fromService: { type: web, name: vrs-api, envVarKey: SECRET_KEY } }
+      - { key: DATABASE_URL, fromDatabase: { name: vrs-db, property: connectionString } }
+      - { key: REDIS_URL, fromService: { type: keyvalue, name: vrs-redis, property: connectionString } }
+      - { key: STORAGE_BACKEND, value: s3 }
+      - { key: S3_BUCKET, sync: false }
+      - { key: S3_ENDPOINT_URL, sync: false }
+      - { key: S3_ACCESS_KEY_ID, sync: false }
+      - { key: S3_SECRET_ACCESS_KEY, sync: false }
+      - { key: ANTHROPIC_API_KEY, sync: false }
+  - type: web
+    name: vrs-web
+    runtime: docker
+    rootDir: frontend
+    plan: starter
+    envVars:
+      - { key: BACKEND_URL, sync: false }   # https://vrs-api.onrender.com — also set as a Docker build arg
+  - type: keyvalue
+    name: vrs-redis
+    plan: starter
+    ipAllowList: []
+databases:
+  - name: vrs-db
+    plan: basic-256mb

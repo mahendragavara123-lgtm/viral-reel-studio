@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #05060a;
+  --color-panel: #0a0c16;
+  --color-panel-2: #0f1222;
+  --color-panel-3: #151a30;
+  --color-line: #1d2240;
+  --color-line-2: #2a3160;
+  --color-text: #e8eaf6;
+  --color-muted: #8b91b3;
+  --color-dim: #5c6288;
+  --color-neon: #3d8bff;
+  --color-violet: #8b5cff;
+  --color-hot: #ff2d6f;
+  --color-ok: #2ee59d;
+  --color-warn: #ffb547;
+  --color-bad: #ff4d6d;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Space Grotesk Variable", "Inter Variable", ui-sans-serif, sans-serif;
+}
+
+html, body { background: var(--color-ink); color: var(--color-text); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+::selection { background: color-mix(in oklab, var(--color-violet) 45%, transparent); }
+
+.bg-grid {
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, color-mix(in oklab, var(--color-violet) 22%, transparent), transparent 70%),
+    radial-gradient(ellipse 50% 40% at 100% 0%, color-mix(in oklab, var(--color-neon) 14%, transparent), transparent 70%),
+    linear-gradient(to right, color-mix(in oklab, var(--color-line) 35%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in oklab, var(--color-line) 35%, transparent) 1px, transparent 1px);
+  background-size: auto, auto, 48px 48px, 48px 48px;
+}
+.glass { background: color-mix(in oklab, var(--color-panel) 82%, transparent); backdrop-filter: blur(14px); }
+.text-gradient { background: linear-gradient(92deg, #fff 10%, #b9a6ff 45%, #6fb0ff 80%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ring-neon { box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-violet) 55%, transparent), 0 0 32px -6px color-mix(in oklab, var(--color-violet) 60%, transparent); }
+.scroll-thin::-webkit-scrollbar { width: 6px; height: 6px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: var(--color-line-2); border-radius: 6px; }
+@keyframes shimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+.progress-shimmer { background-image: linear-gradient(90deg, var(--color-neon), var(--color-violet), var(--color-hot), var(--color-violet), var(--color-neon)); background-size: 200% 100%; animation: shimmer 2.4s linear infinite; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.animate-rise { animation: rise .35s ease-out both; }
+@keyframes pulse-dot { 0%,100% { opacity: .35 } 50% { opacity: 1 } }
+.typing span { animation: pulse-dot 1.2s infinite; } .typing span:nth-child(2){animation-delay:.2s} .typing span:nth-child(3){animation-delay:.4s}
+input[type=range] { accent-color: var(--color-violet); }

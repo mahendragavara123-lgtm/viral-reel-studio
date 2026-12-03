@@ -1,0 +1,12 @@
+export const EFFECTS = [["none", "None"], ["zoom_in", "Slow zoom in"], ["zoom_out", "Slow zoom out"], ["punch_in", "Punch-in"], ["pan_left", "Pan left"], ["pan_right", "Pan right"], ["shake", "Camera shake"]];
+export const TRANSITIONS = [["none", "Hard cut"], ["fade", "Fade"], ["dissolve", "Dissolve"], ["whip", "Whip"], ["zoom", "Zoom"], ["slide", "Slide"], ["light_leak", "Light leak"], ["wipe", "Wipe"], ["circle", "Circle"], ["blur", "Blur"]];
+export const SFX = [["", "None"], ["whoosh", "Whoosh"], ["swoosh", "Swoosh"], ["pop", "Pop"], ["impact", "Impact"], ["riser", "Riser"], ["click", "Click"]];
+export const FONTS = ["Montserrat", "Inter", "Bebas Neue", "League Spartan", "Roboto", "Open Sans", "Lato", "DejaVu Serif"];
+export const ANIMS = [["pop", "Pop + highlight"], ["karaoke", "Karaoke highlight"], ["word", "Word by word"], ["fade", "Fade"], ["none", "Static"]];
+export const TRACKS = [["cinematic", "Cinematic"], ["upbeat", "Upbeat"], ["lofi", "Lo-fi"], ["ambient", "Ambient"], ["energetic", "Energetic"], ["custom", "My upload"]];
+export const GRADES = [["none", "Original"], ["cinematic", "Cinematic"], ["vibrant", "Vibrant"], ["warm", "Warm"], ["cool", "Cool"], ["moody", "Moody"], ["vintage", "Vintage"], ["bw", "Black & white"]];
+export const CARD_STYLES = [["glow", "Glow"], ["minimal", "Minimal"], ["kinetic", "Kinetic"], ["step", "Step"]];
+export const VOICES = [["female_us", "Female · US"], ["male_us", "Male · US"], ["female_uk", "Female · UK"], ["male_uk", "Male · UK"], ["female_in", "Female · India"], ["male_in", "Male · India"]];
+export const LOGO_POS = [["top_left", "Top left"], ["top_right", "Top right"], ["bottom_left", "Bottom left"], ["bottom_right", "Bottom right"], ["center_top", "Top centre"]];
+export const PRESET_OPTS = [["instagram_reel", "Instagram Reel · 9:16"], ["youtube_shorts", "YouTube Shorts · 9:16"], ["tiktok", "TikTok · 9:16"], ["youtube_landscape", "YouTube · 16:9"], ["square", "Square · 1:1"]];
+export const FIT = [["crop", "Crop to fill"], ["blur_pad", "Blurred background"], ["fit", "Letterbox"]];

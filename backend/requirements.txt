@@ -1,0 +1,21 @@
+# Viral Reel Studio backend (API + worker). Python 3.12+.
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+SQLAlchemy==2.1.9
+alembic==1.20.1
+psycopg[binary]==3.3.9
+redis==8.2.0
+rq==3.0.1
+pydantic==2.14.4
+pydantic-settings==2.16.4
+email-validator==2.4.0
+python-multipart==0.0.34
+PyJWT==2.15.1
+bcrypt==5.1.0
+httpx==0.29.0
+boto3==1.44.18
+anthropic==2.16.0
+faster-whisper==1.2.1
+edge-tts==7.4.2
+numpy==2.5.5
+scipy==1.18.1

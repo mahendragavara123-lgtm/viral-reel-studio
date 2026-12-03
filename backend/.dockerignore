@@ -1,0 +1,9 @@
+.venv
+.env
+.env.*
+data
+models
+motion/node_modules
+tests
+**/__pycache__
+.pytest_cache
