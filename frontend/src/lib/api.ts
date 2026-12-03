@@ -26,7 +26,12 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
     try {
       const data = await res.json();
       msg = typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail);
-    } catch {}
+    } catch {
+      // Not our API's JSON: the proxy couldn't reach the backend (not deployed, sleeping, or down).
+      if ([404, 500, 502, 503, 504].includes(res.status) && path.startsWith("/api/")) {
+        msg = "Can't reach the Viral Reel Studio server right now. The video engine may not be connected yet or is starting up — please try again in a minute.";
+      }
+    }
     if (res.status === 401 && typeof window !== "undefined" && !path.startsWith("/api/auth/")) {
       window.location.href = "/login?next=" + encodeURIComponent(window.location.pathname);
     }
