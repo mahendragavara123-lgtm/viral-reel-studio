@@ -135,10 +135,18 @@ Large files never pass through Vercel. The website asks the API for a 30-minute 
 
 `PUBLIC_API_BASE` (the API's public URL, used for direct uploads and media links) defaults to Render's `RENDER_EXTERNAL_URL`. Set it yourself on other hosts. `BACKEND_URL` is read when Vercel **builds**, so redeploy the website after changing it.
 
-### Free option: Vercel (website) + Hugging Face Space (engine) + Neon (Postgres) + Cloudflare R2 (media)
+### Free option: Vercel (website) + your own computer (engine) through a Cloudflare quick tunnel
 
-The engine (API, render worker and its Redis queue) runs in **one** Docker container on a free Hugging Face Space
-(2 vCPU, 16 GB RAM). Files in `deploy/huggingface/`:
+Everything except the website runs on your computer in Docker (`deploy/laptop/`): Postgres, Redis, API, worker and a
+free Cloudflare quick tunnel. A helper container reads the tunnel's (changing) address, gives it to the engine and sets
+`BACKEND_URL` on Vercel + redeploys automatically. No database or storage accounts needed. Step-by-step guide:
+**[deploy/laptop/LAPTOP_SETUP.md](deploy/laptop/LAPTOP_SETUP.md)**. Limits: online only while the computer is on;
+95 MB per upload (Cloudflare tunnel request limit).
+
+### Hugging Face Space (PRO, $9/month) + Neon (Postgres) + Cloudflare R2 (media)
+
+The engine (API, render worker and its Redis queue) runs in **one** Docker container on a Hugging Face Space
+(2 vCPU, 16 GB RAM). Note: Hugging Face now requires a PRO subscription for Docker Spaces on cpu-basic. Files in `deploy/huggingface/`:
 
 | File | Purpose |
 |---|---|

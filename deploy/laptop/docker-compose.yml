@@ -1,0 +1,61 @@
+# Viral Reel Studio engine on YOUR computer, reachable from the Vercel website through a free Cloudflare quick tunnel.
+#   1. copy .env.example to .env and fill it in     2. docker compose up -d --build     (see LAPTOP_SETUP.md)
+# Everything (database, queue, worker, video files) stays on this computer. Stop with: docker compose down
+name: viral-reel-studio
+x-engine: &engine
+  build: ../../backend
+  env_file: .env
+  environment: &engine-env
+    ENV: production
+    COOKIE_SECURE: "true"
+    DATABASE_URL: postgresql+psycopg://vrs:vrs_local_pw@postgres:5432/viral_reel_studio
+    REDIS_URL: redis://redis:6379/0
+    CORS_ORIGINS: ${WEBSITE_URL:-https://viral-reel-studio-rho.vercel.app}
+    PUBLIC_API_BASE_FILE: /shared/public_url
+    MAX_UPLOAD_MB: "95"            # Cloudflare's free tunnel accepts at most 100 MB per request
+  volumes: [media:/data, shared:/shared:ro, secrets:/secrets:ro]
+  restart: unless-stopped
+
+services:
+  init:   # creates a random SECRET_KEY once and keeps it (so logins survive restarts)
+    image: python:3.12-alpine
+    command: ["python", "-c", "import os,secrets; p='/secrets/key'; os.path.exists(p) or open(p,'w').write(secrets.token_hex(32))"]
+    volumes: [secrets:/secrets]
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_USER: vrs, POSTGRES_PASSWORD: vrs_local_pw, POSTGRES_DB: viral_reel_studio }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U vrs"], interval: 5s, retries: 30 }
+    restart: unless-stopped
+  redis:
+    image: redis:7-alpine
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 30 }
+    restart: unless-stopped
+  api:
+    <<: *engine
+    command: ["sh", "-c", "export SECRET_KEY=$$(cat /secrets/key) && alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips='*'"]
+    ports: ["127.0.0.1:8000:8000"]   # only this computer; the internet reaches it through the tunnel
+    healthcheck: { test: ["CMD", "curl", "-fsS", "http://localhost:8000/api/health"], interval: 15s, retries: 20 }
+    depends_on:
+      init: { condition: service_completed_successfully }
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+  worker:
+    <<: *engine
+    command: ["sh", "-c", "export SECRET_KEY=$$(cat /secrets/key) && exec python -m app.worker"]
+    depends_on: { api: { condition: service_healthy } }
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    command: ["tunnel", "--no-autoupdate", "--metrics", "0.0.0.0:2000", "--url", "http://api:8000"]
+    depends_on: { api: { condition: service_healthy } }
+    restart: unless-stopped
+  sync:   # reads the tunnel's new address, tells the engine, and points the Vercel website at it
+    image: python:3.12-alpine
+    command: ["python", "-u", "/sync/tunnel_sync.py"]
+    env_file: .env
+    environment: { WEBSITE_URL: "${WEBSITE_URL:-https://viral-reel-studio-rho.vercel.app}" }
+    volumes: ["./tunnel_sync.py:/sync/tunnel_sync.py:ro", "shared:/shared"]
+    depends_on: [tunnel]
+    restart: unless-stopped
+
+volumes: { pgdata: {}, media: {}, shared: {}, secrets: {} }

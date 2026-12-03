@@ -79,6 +79,20 @@ class Settings(BaseSettings):
         # On Render, a web service knows its own public URL; use it unless set explicitly.
         return v or os.environ.get("RENDER_EXTERNAL_URL", "")
 
+    public_api_base_file: str = ""  # optional: file holding the public API URL (written by the laptop tunnel helper)
+
+    def public_base(self) -> str:
+        """Public URL of this API, for links the browser opens directly (uploads, media). Read from
+        PUBLIC_API_BASE_FILE on every call when set, because a free tunnel gets a new URL each time it starts."""
+        if self.public_api_base_file:
+            try:
+                v = Path(self.public_api_base_file).read_text().strip()
+                if v.startswith("https://"):
+                    return v.rstrip("/")
+            except OSError:
+                pass
+        return self.public_api_base.rstrip("/")
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]

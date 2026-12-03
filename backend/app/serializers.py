@@ -13,7 +13,7 @@ def file_url(asset: MediaAsset | None, disposition: str = "inline") -> str | Non
     if presigned:
         return presigned
     exp, sig = sign_file(asset.id, disposition)
-    base = get_settings().public_api_base.rstrip("/")
+    base = get_settings().public_base()
     return f"{base}/api/files/{asset.id}?exp={exp}&d={disposition[0]}&sig={sig}"
 
 

@@ -112,3 +112,21 @@ container) against a fresh empty Postgres database and an S3-compatible server (
 
 Bug found and fixed by this run: the RQ worker forks per job and the child reused the parent's pooled Postgres
 connection (`prepared statement "_pg3_0" already exists`). `app/db.py` now disposes inherited connections after fork.
+
+## 7. Laptop deployment (`deploy/laptop`) — engine on your own computer + Cloudflare quick tunnel
+
+Ran `deploy/laptop/docker-compose.yml` (init, postgres, redis, api, worker) from empty volumes. The tunnel itself can't
+connect from the build sandbox, so it is verified on the user's computer.
+
+| Check | Result |
+|---|---|
+| Full e2e suite against the stack | 12/12 pass, 0 errors in logs |
+| Secret key generated on first start, sessions survive an API restart | pass |
+| Engine picks up a new tunnel address from `/shared/public_url` without restarting | pass |
+| Shared folder is read-only inside the API container | pass |
+| `tunnel_sync.py` loop: syncs the first address, re-syncs when it changes, never re-syncs an unchanged one | pass (fake tunnel) |
+| Vercel project fields the helper uses (name, GitHub `repoId`, `productionBranch`) | read from the real API: present |
+| Writing `BACKEND_URL` + triggering the redeploy on Vercel | not run from the sandbox; runs on the user's computer, and the sync log reports success or the exact error |
+
+Change from this run: the backend image now bakes in the Whisper model (`/app/models/whisper-small`), so the first
+job never waits for or fails on a 500 MB download.

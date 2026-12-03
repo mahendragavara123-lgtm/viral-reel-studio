@@ -24,6 +24,9 @@ COPY --from=motion /opt/chrome /opt/chrome
 WORKDIR /app
 COPY requirements.txt .
 RUN python3 -m venv /opt/venv && pip install -r requirements.txt
+# Bake the speech-to-text model into the image: the first job doesn't wait for (or fail on) a 500 MB download.
+RUN python3 -c "from faster_whisper import download_model; download_model('small', output_dir='/app/models/whisper-small')"
+ENV WHISPER_MODEL=/app/models/whisper-small
 COPY --from=motion /motion/node_modules ./motion/node_modules
 COPY motion/package.json ./motion/
 COPY alembic.ini ./

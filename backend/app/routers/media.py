@@ -41,7 +41,7 @@ def _limit_bytes(kind: str, suffix: str) -> int:
 def upload_token(user: User = Depends(get_current_user)):
     """Where and how the browser should send an upload. When PUBLIC_API_BASE is set (frontend on another host,
     e.g. Vercel), files go straight to the API with an upload-only token instead of through the frontend proxy."""
-    base = get_settings().public_api_base.rstrip("/")
+    base = get_settings().public_base()
     return {"upload_url": f"{base}/api/media/upload", "token": create_upload_token(user.id), "expires_in": UPLOAD_TOKEN_MINUTES * 60}
 
 
